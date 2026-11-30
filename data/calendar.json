@@ -1,5 +1,5 @@
 {
- "updated": "2026-11-26T13:20+09:00",
+ "updated": "2026-11-30T17:50+09:00",
  "about": "경제 일정(한국 시간). 일정·예상치는 손으로 고치고, 결과·이전 값은 매일 자동으로 채웁니다. 손으로 넣은 값은 덮어쓰지 않습니다.",
  "series": {
   "us_rate": {
@@ -1215,21 +1215,27 @@
    "values": [
     {
      "key": "nfp",
-     "forecast": null,
+     "forecast": 9.2,
      "actual": null,
-     "previous": 16.5
+     "previous": 16.5,
+     "forecast_source": "Forex Factory",
+     "forecast_as_of": "2026-11-30T17:50+09:00"
     },
     {
      "key": "ur",
-     "forecast": null,
+     "forecast": 4.1,
      "actual": null,
-     "previous": 4.1
+     "previous": 4.1,
+     "forecast_source": "Forex Factory",
+     "forecast_as_of": "2026-11-30T17:50+09:00"
     },
     {
      "key": "ahe_mom",
-     "forecast": null,
+     "forecast": 0.3,
      "actual": null,
-     "previous": 0.4
+     "previous": 0.4,
+     "forecast_source": "Forex Factory",
+     "forecast_as_of": "2026-11-30T17:50+09:00"
     },
     {
      "key": "ahe_yoy",
