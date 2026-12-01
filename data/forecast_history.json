@@ -79,5 +79,14 @@
     "forecast": 4.1,
     "source": "Forex Factory",
     "release_kst": "2026-12-04T22:30"
+  },
+  {
+    "observed_at": "2026-12-01T20:09+09:00",
+    "event_id": "us_jobs-2026-11",
+    "metric": "nfp",
+    "previous_forecast": 9.2,
+    "forecast": 9.4,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-04T22:30"
   }
 ]
