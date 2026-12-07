@@ -97,5 +97,41 @@
     "forecast": 9.2,
     "source": "Forex Factory",
     "release_kst": "2026-12-04T22:30"
+  },
+  {
+    "observed_at": "2026-12-07T17:44+09:00",
+    "event_id": "us_cpi-2026-11",
+    "metric": "core_mom",
+    "previous_forecast": null,
+    "forecast": 0.2,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-10T22:30"
+  },
+  {
+    "observed_at": "2026-12-07T17:44+09:00",
+    "event_id": "us_cpi-2026-11",
+    "metric": "core_yoy",
+    "previous_forecast": null,
+    "forecast": 2.9,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-10T22:30"
+  },
+  {
+    "observed_at": "2026-12-07T17:44+09:00",
+    "event_id": "us_cpi-2026-11",
+    "metric": "mom",
+    "previous_forecast": null,
+    "forecast": -0.1,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-10T22:30"
+  },
+  {
+    "observed_at": "2026-12-07T17:44+09:00",
+    "event_id": "us_cpi-2026-11",
+    "metric": "yoy",
+    "previous_forecast": null,
+    "forecast": 3.7,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-10T22:30"
   }
 ]
