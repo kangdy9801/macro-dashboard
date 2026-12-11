@@ -390,8 +390,10 @@ def main():
 
     for sid, title, note, col, fred_id, yahoo_t in RATES:
         rows, source = from_treasury(col), f"미국 재무부 {col}"
-        if not rows:
-            rows, source = from_fred(fred_id), f"FRED {fred_id}"
+        # 재무부 CSV가 늦게 갱신되는 날이 있어, FRED가 더 최근 날짜까지 있으면 FRED를 씁니다.
+        fred_rows = from_fred(fred_id)
+        if fred_rows and (not rows or fred_rows[-1]["time"] > rows[-1]["time"]):
+            rows, source = fred_rows, f"FRED {fred_id}"
         if not rows and yahoo_t:
             rows, source = from_yahoo_yield(yahoo_t), f"Yahoo Finance {yahoo_t}"
         if rows:
