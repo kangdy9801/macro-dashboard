@@ -25,24 +25,48 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install yfinance pandas requests beautifulsoup4
-      - run: python scripts/fetch_data.py
+      # 시세와 경제 일정은 서로 독립적으로 처리합니다.
+      # 한쪽이 실패해도 다른 쪽 데이터는 저장되고, 실패는 마지막 단계에서 따로 알려 줍니다.
+      - name: 시세 받기
+        id: market
+        continue-on-error: true
+        run: python scripts/fetch_data.py
         env:
           KRX_API_KEY: ${{ secrets.KRX_API_KEY }}
       - name: 자동화 코드 테스트
+        id: tests
+        continue-on-error: true
         run: python -m unittest discover -s tests -v
       - name: 공식 경제 일정 자동 등록
+        id: schedule
+        if: steps.tests.outcome == 'success'
+        continue-on-error: true
         run: python scripts/update_schedule.py
       - name: 경제 일정 결과 채우기
+        id: calendar
+        if: steps.schedule.outcome == 'success'
+        continue-on-error: true
         run: python scripts/update_calendar.py
         env:
           ECOS_API_KEY: ${{ secrets.ECOS_API_KEY }}
       - name: 경제 일정 유효성 검사
+        id: validate
+        if: steps.calendar.outcome == 'success'
+        continue-on-error: true
         run: python scripts/validate_calendar.py
       - name: 바뀐 데이터 저장
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/market.json data/calendar.json data/schedule_history.json data/forecast_history.json data/calendar_health.json
+          CAL_FILES="data/calendar.json data/schedule_history.json data/forecast_history.json data/calendar_health.json"
+          if [ "${{ steps.validate.outcome }}" != "success" ]; then
+            # 경제 일정 처리 중 하나라도 실패하면, 반쯤 바뀐 일정 파일은 되돌리고 시세만 저장합니다.
+            echo "::warning::경제 일정 처리가 끝까지 성공하지 못해 일정 파일은 저장하지 않아요"
+            git checkout -- $CAL_FILES 2>/dev/null || true
+          else
+            git add $CAL_FILES
+          fi
+          git add data/market.json
           if git diff --cached --quiet; then
             echo "바뀐 데이터가 없어요"
             exit 0
@@ -57,3 +81,16 @@ jobs:
             sleep $((i * 5))
           done
           exit 1
+      - name: 실패한 단계 알리기
+        if: always()
+        run: |
+          failed=""
+          [ "${{ steps.market.outcome }}" = "failure" ] && failed="$failed 시세받기"
+          [ "${{ steps.tests.outcome }}" = "failure" ] && failed="$failed 코드테스트"
+          [ "${{ steps.schedule.outcome }}" = "failure" ] && failed="$failed 일정등록"
+          [ "${{ steps.calendar.outcome }}" = "failure" ] && failed="$failed 일정결과채우기"
+          [ "${{ steps.validate.outcome }}" = "failure" ] && failed="$failed 일정검사"
+          if [ -n "$failed" ]; then
+            echo "::error::실패한 단계:$failed (성공한 쪽 데이터는 저장했어요)"
+            exit 1
+          fi
