@@ -105,14 +105,19 @@ END:VCALENDAR'''
         ev = cal['events'][0]
         html = ('<p>The Committee decided to raise the target range for the federal funds rate '
                 'by 1/4 percentage point to 4&nbsp;to 4-1/4 percent, in support of its goals.</p>')
-        with patch.object(uc, 'fred', return_value={'2026-12-09': 4.0}), patch.object(uc, 'get') as getter:
+        with patch.object(uc, 'fred', return_value={'2026-12-09': 4.0}), patch.object(uc.requests, 'get') as getter:
+            getter.return_value.status_code = 200
             getter.return_value.text = html
             self.assertEqual(uc.us_values('us_rate', ev), {'rate': 4.25})
             self.assertIn('monetary20261209a.htm', getter.call_args[0][0])
         # FRED에 값이 있으면 보도자료는 읽지 않음
-        with patch.object(uc, 'fred', return_value={'2026-12-10': 4.25}), patch.object(uc, 'get') as getter:
+        with patch.object(uc, 'fred', return_value={'2026-12-10': 4.25}), patch.object(uc.requests, 'get') as getter:
             self.assertEqual(uc.us_values('us_rate', ev), {'rate': 4.25})
             getter.assert_not_called()
+        # 문자 코드·특수 하이픈·분수 문자로 쓰여 있어도 읽음
+        self.assertEqual(uc.fed_rate_from_text('target range for the federal funds rate to 4&#160;to 4&#8209;1/4 percent'), 4.25)
+        self.assertEqual(uc.fed_rate_from_text('target range for the federal funds rate at 3\u00be to 4\u00bc percent'), 4.25)
+        self.assertEqual(uc.fed_rate_from_text('target range for the federal funds rate\n<br>at 0 to\n1/4 percent'), 0.25)
         self.assertEqual(uc.fed_rate_from_text('maintain the target range for the federal funds rate at 3-3/4 to 4 percent'), 4.0)
 
     def test_validate_existing_data_schema(self):
