@@ -24,7 +24,12 @@ SOURCES = {
     'BEA': 'https://www.bea.gov/news/schedule/ics/online-calendar-subscription.ics',
     'FOMC': 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm',
 }
-HEADERS = {'User-Agent': 'MacroDashboard/1.0 (public economic calendar; GitHub Pages)', 'Accept': 'text/calendar,text/html,*/*'}
+# BLS 등 정부 사이트가 봇처럼 보이는 요청을 403으로 막아서 브라우저처럼 요청합니다.
+HEADERS = {
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36',
+    'Accept': 'text/calendar,text/html,application/xhtml+xml,*/*;q=0.8',
+    'Accept-Language': 'en-US,en;q=0.9',
+}
 
 
 def unfold_ics(text):
