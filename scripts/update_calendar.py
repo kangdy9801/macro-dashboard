@@ -220,8 +220,57 @@ def us_values(series_id, ev):
     if series_id == "us_rate":
         # 한국 시간 발표일 = 미국 결정일 다음 날 = 새 금리가 적용되는 날
         effective = release_time(ev).date().isoformat()
-        return {"rate": first_on_or_after(fred("DFEDTARU", start="2025-01-01"), effective)}
+        rate = first_on_or_after(fred("DFEDTARU", start="2025-01-01"), effective)
+        if rate is None:
+            # FRED는 하루쯤 늦게 올라오므로, 그 전에는 연준 보도자료에서 바로 읽음
+            rate = fed_statement_rate(ev)
+        return {"rate": rate}
     return {}
+
+
+FED_STATEMENT_URL = "https://www.federalreserve.gov/newsevents/pressreleases/monetary{day}a.htm"
+_FED_RANGE = re.compile(
+    r"target range for the federal funds rate\s+(?:by\s+[\d/\-]+\s+percentage points?\s+)?(?:at|to)\s+([\d/\-]+)\s+to\s+([\d/\-]+)\s+percent", re.I)
+
+
+def fed_fraction(text):
+    """연준 표기 '4-1/4' → 4.25, '4' → 4.0, '1/4' → 0.25"""
+    whole, frac = text, ""
+    if "/" in text:
+        whole, _, frac = text.rpartition("-") if "-" in text else ("", "", text)
+    val = float(whole) if whole else 0.0
+    if frac:
+        a, b = frac.split("/")
+        val += int(a) / int(b)
+    return round(val, 4)
+
+
+def fed_rate_from_text(html):
+    """보도자료 HTML에서 목표 범위 상단 금리를 찾음. 못 찾으면 None."""
+    text = re.sub(r"<[^>]+>", " ", html)
+    text = text.replace("&nbsp;", " ").replace("\u00a0", " ").replace("\u2011", "-").replace("\u2010", "-")
+    text = re.sub(r"\s+", " ", text)
+    m = _FED_RANGE.search(text)
+    if not m:
+        return None
+    try:
+        return fed_fraction(m.group(2))
+    except (ValueError, ZeroDivisionError):
+        return None
+
+
+def fed_statement_rate(ev):
+    """FOMC 성명서(미국 결정일 오후 2시 발표)에서 금리 상단을 바로 읽음."""
+    us_day = (release_time(ev) - dt.timedelta(hours=14)).date()  # 한국 03~04시 → 미국 전날 오후 2시
+    url = FED_STATEMENT_URL.format(day=us_day.strftime("%Y%m%d"))
+    try:
+        rate = fed_rate_from_text(get(url, tries=2).text)
+    except Exception as e:
+        print(f"[fed] {ev['id']}: 보도자료 못 읽음 {e}")
+        return None
+    if rate is not None:
+        print(f"[fed] {ev['id']}: 보도자료에서 금리 상단 {rate}")
+    return rate
 
 
 # ── 한국: ECOS ────────────────────────────────────────
