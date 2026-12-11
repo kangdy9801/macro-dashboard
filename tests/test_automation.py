@@ -11,11 +11,28 @@ from scripts import update_calendar as uc
 from scripts.validate_calendar import validate
 
 KST = ZoneInfo('Asia/Seoul')
+DATA = Path(__file__).resolve().parents[1] / 'data'
+
+
+def make_calendar(*events):
+    """테스트 전용 달력. 지표 정의(series)만 실제 파일에서 가져오고, 일정(events)은 직접 만듭니다.
+
+    data/calendar.json 의 일정은 GitHub Actions가 매일 바꾸므로(예상치, 출처 표시 등)
+    테스트가 그 내용에 기대면 데이터가 바뀔 때마다 테스트가 깨집니다.
+    """
+    series = json.loads((DATA / 'calendar.json').read_text(encoding='utf-8'))['series']
+    cal = {'series': series, 'events': []}
+    for sid, period, release_kst in events:
+        cal['events'].append({
+            'id': f'{sid}-{period}', 'series': sid, 'period': period, 'release_kst': release_kst,
+            'values': [{'key': m['key'], 'forecast': None, 'actual': None, 'previous': None}
+                       for m in series[sid]['metrics']],
+        })
+    return cal
 
 
 class AutomationTests(unittest.TestCase):
     def setUp(self):
-        self.calendar = json.loads((Path(__file__).resolve().parents[1] / 'data/calendar.json').read_text())
         self.now = dt.datetime(2026, 11, 9, 14, 0, tzinfo=KST)
 
     def test_bls_ics_dst(self):
@@ -49,22 +66,24 @@ END:VCALENDAR'''
         self.assertEqual([r['id'] for r in rows], ['us_gdp-2026-Q4a', 'us_pce-2026-12'])
 
     def test_create_is_idempotent_and_preserves_manual(self):
+        cal = make_calendar(('us_cpi', '2026-10', '2026-11-13T22:30'))
         item = sc.candidate('us_cpi', '2027-01', None, dt.datetime(2027, 2, 10, 22, 30, tzinfo=KST), 'BLS', 'CPI')
-        first = sc.reconcile(self.calendar, [item], self.now)
-        second = sc.reconcile(self.calendar, [item], self.now)
+        first = sc.reconcile(cal, [item], self.now)
+        second = sc.reconcile(cal, [item], self.now)
         self.assertEqual(len(first), 1)
         self.assertEqual(second, [])
-        self.assertEqual(self.calendar['events'][-1]['values'][0]['forecast'], None)
-        original = next(e for e in self.calendar['events'] if e['id'] == 'us_cpi-2026-10')
+        self.assertEqual(cal['events'][-1]['values'][0]['forecast'], None)
+        original = next(e for e in cal['events'] if e['id'] == 'us_cpi-2026-10')
         original['values'][0]['forecast'] = 9.5
         modified = sc.candidate('us_cpi', '2026-10', None, dt.datetime(2026, 11, 11, 22, 30, tzinfo=KST), 'BLS', 'CPI')
-        sc.reconcile(self.calendar, [modified], self.now)
+        sc.reconcile(cal, [modified], self.now)
         self.assertEqual(original['values'][0]['forecast'], 9.5)
         self.assertEqual(original['release_kst'], '2026-11-11T22:30')
 
     def test_forecast_preserves_manual_and_records_change(self):
-        future = next(e for e in self.calendar['events'] if e['id'] == 'us_cpi-2026-11')
-        future['values'][0]['forecast'] = 2.5  # manual; do not overwrite
+        cal = make_calendar(('us_cpi', '2026-11', '2026-12-10T22:30'))
+        future = cal['events'][0]
+        future['values'][0]['forecast'] = 2.5  # manual (no forecast_source); do not overwrite
         future['values'][1]['forecast'] = 0.3
         future['values'][1]['forecast_source'] = 'Forex Factory'
         ff = [
@@ -74,15 +93,17 @@ END:VCALENDAR'''
         with tempfile.TemporaryDirectory() as d, patch.object(uc, 'get') as getter:
             getter.return_value.json.return_value = ff
             file = str(Path(d) / 'history.json')
-            count = uc.fill_ff_forecasts(self.calendar['events'], self.now, file)
+            count = uc.fill_ff_forecasts(cal['events'], self.now, file)
             self.assertEqual(count, 1)
             self.assertEqual(future['values'][0]['forecast'], 2.5)
             self.assertEqual(future['values'][1]['forecast'], 0.4)
             self.assertEqual(json.loads(Path(file).read_text())[0]['previous_forecast'], 0.3)
-            self.assertEqual(uc.fill_ff_forecasts(self.calendar['events'], self.now, file), 0)
+            self.assertEqual(uc.fill_ff_forecasts(cal['events'], self.now, file), 0)
 
     def test_validate_existing_data_schema(self):
-        errors, warnings = validate(self.calendar, self.now)
+        # 이 테스트만은 일부러 실제 데이터 파일을 검사합니다.
+        calendar = json.loads((DATA / 'calendar.json').read_text(encoding='utf-8'))
+        errors, warnings = validate(calendar, self.now)
         self.assertEqual(errors, [])
         self.assertIsInstance(warnings, list)
 
