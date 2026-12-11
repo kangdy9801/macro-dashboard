@@ -26,6 +26,7 @@
 """
 import csv
 import datetime as dt
+import html as htmllib
 import io
 import json
 import os
@@ -230,7 +231,9 @@ def us_values(series_id, ev):
 
 FED_STATEMENT_URL = "https://www.federalreserve.gov/newsevents/pressreleases/monetary{day}a.htm"
 _FED_RANGE = re.compile(
-    r"target range for the federal funds rate\s+(?:by\s+[\d/\-]+\s+percentage points?\s+)?(?:at|to)\s+([\d/\-]+)\s+to\s+([\d/\-]+)\s+percent", re.I)
+    # '... rate at 4 to 4-1/4 percent', '... rate by 1/4 percentage point to 4 to 4-1/4 percent' 등
+    # 중간 표현이 조금 달라도 '숫자 to 숫자 percent'만 찾으면 되도록 넉넉하게
+    r"target range for the federal funds rate\b.{0,120}?(?<![\d/])([\d][\d/\-]*)\s+to\s+([\d][\d/\-]*)\s+percent(?!age)", re.I)
 
 
 def fed_fraction(text):
@@ -245,16 +248,26 @@ def fed_fraction(text):
     return round(val, 4)
 
 
+FED_HEADERS = {  # 연준 사이트는 봇처럼 보이는 요청을 막을 때가 있어 브라우저처럼 요청
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9",
+}
+_UNICODE_FRACTIONS = {"\u00bc": "-1/4", "\u00bd": "-1/2", "\u00be": "-3/4", "\u215b": "-1/8", "\u215c": "-3/8", "\u215d": "-5/8", "\u215e": "-7/8"}
+
+
 def fed_rate_from_text(html):
     """보도자료 HTML에서 목표 범위 상단 금리를 찾음. 못 찾으면 None."""
-    text = re.sub(r"<[^>]+>", " ", html)
-    text = text.replace("&nbsp;", " ").replace("\u00a0", " ").replace("\u2011", "-").replace("\u2010", "-")
-    text = re.sub(r"\s+", " ", text)
+    text = htmllib.unescape(re.sub(r"<[^>]+>", " ", html))  # &nbsp; &#8209; 같은 문자 코드도 풀기
+    text = re.sub(r"[\u2010-\u2015\u2212]", "-", text)  # 여러 종류의 하이픈·대시 → '-'
+    for ch, rep in _UNICODE_FRACTIONS.items():  # '4¼' → '4-1/4'
+        text = text.replace(ch, rep)
+    text = re.sub(r"\s+", " ", text.replace("\u00a0", " "))
     m = _FED_RANGE.search(text)
     if not m:
         return None
     try:
-        return fed_fraction(m.group(2))
+        return fed_fraction(m.group(2).lstrip("-") or "0")
     except (ValueError, ZeroDivisionError):
         return None
 
@@ -264,11 +277,18 @@ def fed_statement_rate(ev):
     us_day = (release_time(ev) - dt.timedelta(hours=14)).date()  # 한국 03~04시 → 미국 전날 오후 2시
     url = FED_STATEMENT_URL.format(day=us_day.strftime("%Y%m%d"))
     try:
-        rate = fed_rate_from_text(get(url, tries=2).text)
+        r = requests.get(url, timeout=40, headers=FED_HEADERS)
     except Exception as e:
-        print(f"[fed] {ev['id']}: 보도자료 못 읽음 {e}")
+        print(f"::warning::[fed] {ev['id']}: 보도자료 접속 실패 {e}")
         return None
-    if rate is not None:
+    if r.status_code != 200:
+        print(f"::warning::[fed] {ev['id']}: 보도자료 응답 {r.status_code} ({url})")
+        return None
+    rate = fed_rate_from_text(r.text)
+    if rate is None:
+        i = r.text.find("target range")
+        print(f"::warning::[fed] {ev['id']}: 보도자료에서 금리 문장을 못 찾음 ({len(r.text)}자, 주변: {r.text[max(i, 0):max(i, 0) + 200]!r})")
+    else:
         print(f"[fed] {ev['id']}: 보도자료에서 금리 상단 {rate}")
     return rate
 
