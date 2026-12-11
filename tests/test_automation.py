@@ -100,6 +100,21 @@ END:VCALENDAR'''
             self.assertEqual(json.loads(Path(file).read_text())[0]['previous_forecast'], 0.3)
             self.assertEqual(uc.fill_ff_forecasts(cal['events'], self.now, file), 0)
 
+    def test_fomc_rate_from_fed_statement_when_fred_is_late(self):
+        cal = make_calendar(('us_rate', '2026-12-10', '2026-12-10T04:00'))
+        ev = cal['events'][0]
+        html = ('<p>The Committee decided to raise the target range for the federal funds rate '
+                'by 1/4 percentage point to 4&nbsp;to 4-1/4 percent, in support of its goals.</p>')
+        with patch.object(uc, 'fred', return_value={'2026-12-09': 4.0}), patch.object(uc, 'get') as getter:
+            getter.return_value.text = html
+            self.assertEqual(uc.us_values('us_rate', ev), {'rate': 4.25})
+            self.assertIn('monetary20261209a.htm', getter.call_args[0][0])
+        # FRED에 값이 있으면 보도자료는 읽지 않음
+        with patch.object(uc, 'fred', return_value={'2026-12-10': 4.25}), patch.object(uc, 'get') as getter:
+            self.assertEqual(uc.us_values('us_rate', ev), {'rate': 4.25})
+            getter.assert_not_called()
+        self.assertEqual(uc.fed_rate_from_text('maintain the target range for the federal funds rate at 3-3/4 to 4 percent'), 4.0)
+
     def test_validate_existing_data_schema(self):
         # 이 테스트만은 일부러 실제 데이터 파일을 검사합니다.
         calendar = json.loads((DATA / 'calendar.json').read_text(encoding='utf-8'))
