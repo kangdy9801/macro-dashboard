@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-07T17:44+09:00",
+ "updated": "2026-12-11T17:37+09:00",
  "about": "경제 일정(한국 시간). 일정·예상치는 손으로 고치고, 결과·이전 값은 매일 자동으로 채웁니다. 손으로 넣은 값은 덮어쓰지 않습니다.",
  "series": {
   "us_rate": {
@@ -1306,7 +1306,7 @@
     {
      "key": "yoy",
      "forecast": 3.7,
-     "actual": null,
+     "actual": 3.7,
      "previous": null,
      "forecast_source": "Forex Factory",
      "forecast_as_of": "2026-12-07T17:44+09:00"
@@ -1314,7 +1314,7 @@
     {
      "key": "mom",
      "forecast": -0.1,
-     "actual": null,
+     "actual": -0.1,
      "previous": 0.4,
      "forecast_source": "Forex Factory",
      "forecast_as_of": "2026-12-07T17:44+09:00"
@@ -1322,7 +1322,7 @@
     {
      "key": "core_yoy",
      "forecast": 2.9,
-     "actual": null,
+     "actual": 2.9,
      "previous": null,
      "forecast_source": "Forex Factory",
      "forecast_as_of": "2026-12-07T17:44+09:00"
@@ -1330,7 +1330,7 @@
     {
      "key": "core_mom",
      "forecast": 0.2,
-     "actual": null,
+     "actual": 0.2,
      "previous": 0.3,
      "forecast_source": "Forex Factory",
      "forecast_as_of": "2026-12-07T17:44+09:00"
@@ -1338,13 +1338,13 @@
     {
      "key": "energy_yoy",
      "forecast": null,
-     "actual": null,
+     "actual": 13.9,
      "previous": null
     },
     {
      "key": "energy_mom",
      "forecast": null,
-     "actual": null,
+     "actual": -4.6,
      "previous": 0.7
     }
    ]
@@ -1454,37 +1454,37 @@
      "key": "yoy",
      "forecast": null,
      "actual": null,
-     "previous": null
+     "previous": 3.7
     },
     {
      "key": "mom",
      "forecast": null,
      "actual": null,
-     "previous": null
+     "previous": -0.1
     },
     {
      "key": "core_yoy",
      "forecast": null,
      "actual": null,
-     "previous": null
+     "previous": 2.9
     },
     {
      "key": "core_mom",
      "forecast": null,
      "actual": null,
-     "previous": null
+     "previous": 0.2
     },
     {
      "key": "energy_yoy",
      "forecast": null,
      "actual": null,
-     "previous": null
+     "previous": 13.9
     },
     {
      "key": "energy_mom",
      "forecast": null,
      "actual": null,
-     "previous": null
+     "previous": -4.6
     }
    ]
   },
