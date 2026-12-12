@@ -1,7 +1,8 @@
 {
-  "checked_at": "2026-12-12T00:33+09:00",
+  "checked_at": "2026-12-12T16:10+09:00",
   "errors": [],
   "warnings": [
+    "kr_jobs-2026-11: released but no actual values; check source availability",
     "us_cpi: no scheduled event at least 35 days ahead; source/manual review needed",
     "us_jobs: no scheduled event at least 35 days ahead; source/manual review needed",
     "us_retail: no scheduled event at least 35 days ahead; source/manual review needed",
