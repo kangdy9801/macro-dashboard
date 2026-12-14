@@ -3,6 +3,7 @@
 - 금 선물(GCZ6), WTI 원유 선물, S&P 500, 나스닥: Yahoo Finance (yfinance)
 - 미국 2년물·3년물·10년물 국채 금리: 미국 재무부 공식 금리표 → 실패 시 FRED → (10년물만) Yahoo ^TNX
   (2년물은 화면의 '장단기 금리 비교' 박스에서 10년물과 함께 그려 역전 여부를 봄)
+- 한국 국고채 2년물·3년물·10년물 금리: 한국은행 ECOS 시장금리(일별) (환경변수 ECOS_API_KEY 필요)
 - VIX: Yahoo ^VIX → 실패 시 CBOE 공식 CSV
 - MOVE: Yahoo ^MOVE
 - 달러 인덱스: Yahoo DX-Y.NYB (경제 일정의 시장 반응 점검용)
@@ -51,6 +52,15 @@ RATES = [
     ("us10y", "미국 10년물 국채 금리", "수익률 %", "10 Yr", "DGS10", "^TNX"),
 ]
 HEADERS = {"User-Agent": "Mozilla/5.0 (macro-dashboard; GitHub Actions)"}
+# 한국 국고채 금리 (한국은행 ECOS 817Y002 시장금리(일별))
+# (id, 제목, 설명, ECOS 항목 이름, 이름으로 못 찾을 때 쓸 항목 코드)
+ECOS_URL = "https://ecos.bok.or.kr/api"
+ECOS_RATE_TABLE = "817Y002"
+KR_RATES = [
+    ("kr2y", "한국 국고채 2년물 금리", "수익률 %", "국고채(2년)", "010195000"),
+    ("kr3y", "한국 국고채 3년물 금리", "수익률 %", "국고채(3년)", "010200000"),
+    ("kr10y", "한국 국고채 10년물 금리", "수익률 %", "국고채(10년)", "010210000"),
+]
 
 
 def from_yahoo(tickers):
@@ -152,6 +162,44 @@ def from_fred(series_id):
 def from_yahoo_yield(ticker):
     used, rows = from_yahoo([ticker])
     return [{"time": r["time"], "value": round(r["close"], 3)} for r in rows]
+
+
+def ecos_get(path):
+    """ECOS API 한 번 부르기. 실패하거나 자료가 없으면 빈 목록."""
+    try:
+        j = json.loads(get_with_retry(f"{ECOS_URL}/{path}", tries=2, timeout=30))
+    except Exception as e:
+        print(f"[ecos] {path.split('/')[0]} 실패: {e}")
+        return []
+    block = next((v for v in j.values() if isinstance(v, dict) and "row" in v), None)
+    if not block:
+        print(f"[ecos] {path.split('/')[0]} 응답 없음: {(j.get('RESULT') or {}).get('MESSAGE', j)}")
+        return []
+    return block["row"]
+
+
+def kr_rate_codes(key):
+    """국고채 항목 코드를 이름으로 찾습니다. 못 찾으면 알려진 코드를 씁니다. (로그로 확인 가능)"""
+    items = ecos_get(f"StatisticItemList/{key}/json/kr/1/500/{ECOS_RATE_TABLE}")
+    norm = lambda x: str(x or "").replace(" ", "")
+    codes = {}
+    for sid, _, _, name, fallback in KR_RATES:
+        hit = next((r for r in items if norm(r.get("ITEM_NAME")) == norm(name)), None)
+        codes[sid] = hit.get("ITEM_CODE") if hit else fallback
+        print(f"[ecos] {ECOS_RATE_TABLE} '{name}' → {codes[sid]}" + (f" ({hit.get('ITEM_NAME')})" if hit else " (이름으로 못 찾아 기본 코드 사용)"))
+    return codes
+
+
+def from_ecos_daily(key, code):
+    start, end = START.replace("-", ""), dt.date.today().strftime("%Y%m%d")
+    rows = []
+    for r in ecos_get(f"StatisticSearch/{key}/json/kr/1/5000/{ECOS_RATE_TABLE}/D/{start}/{end}/{code}"):
+        t, v = str(r.get("TIME", "")), num(r.get("DATA_VALUE"))
+        if len(t) == 8 and v is not None:
+            rows.append({"time": f"{t[:4]}-{t[4:6]}-{t[6:]}", "value": round(v, 3)})
+    rows.sort(key=lambda r: r["time"])
+    print(f"[ecos] {code}: {len(rows)}일")
+    return rows
 
 
 def merge_rows(old_rows, new_rows):
@@ -400,6 +448,20 @@ def main():
             rows, source = from_yahoo_yield(yahoo_t), f"Yahoo Finance {yahoo_t}"
         if rows:
             series.append({"id": sid, "title": title, "note": note, "source": source, "kind": "line", "data": rows})
+        elif sid in old:
+            print(f"{sid}: 이번에 못 받아서 지난 데이터를 유지합니다")
+            series.append(old[sid])
+
+    # 한국 국고채 금리 (한국은행 ECOS, 인증키 없으면 지난 데이터 유지)
+    ecos_key = os.environ.get("ECOS_API_KEY", "").strip()
+    codes = kr_rate_codes(ecos_key) if ecos_key else {}
+    if not ecos_key:
+        print("한국 국고채 금리: ECOS_API_KEY 가 없어 건너뜁니다")
+    for sid, title, note, name, _ in KR_RATES:
+        rows = from_ecos_daily(ecos_key, codes[sid]) if ecos_key else []
+        if rows:
+            series.append({"id": sid, "title": title, "note": note, "source": f"한국은행 ECOS {name}", "kind": "line",
+                           "data": merge_rows((old.get(sid) or {}).get("data"), rows)})
         elif sid in old:
             print(f"{sid}: 이번에 못 받아서 지난 데이터를 유지합니다")
             series.append(old[sid])

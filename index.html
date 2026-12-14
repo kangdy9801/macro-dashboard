@@ -69,7 +69,7 @@
   .chart { height: 320px; }
   .empty { padding: 40px 14px; color: var(--muted); text-align: center; }
   .gold { --accent: var(--gold); } .wti { --accent: var(--oil); }
-  .us3y, .us10y { --accent: var(--rate); } .spx, .ndx { --accent: var(--equity); }
+  .us2y, .us3y, .us10y, .kr2y, .kr3y, .kr10y { --accent: var(--rate); } .spx, .ndx { --accent: var(--equity); }
   .vix, .move, .vkospi { --accent: var(--vol); } .fng { --accent: var(--mood); }
   .tile.alerting { border-top-color: var(--alert); }
   /* ── 장단기 금리 비교 (한 박스에 단기·장기 두 선 + 금리차 막대) ── */
@@ -296,6 +296,12 @@
     <div class="grid" data-ids="us3y us10y"></div>
   </section>
   <section>
+    <h2>한국 국고채 금리</h2>
+    <p>3년물은 한국은행 기준금리 기대를, 10년물은 성장·물가 전망과 미국 장기 금리 흐름을 더 많이 반영해요. 한국은행이 공시하는 장 마감 금리예요.</p>
+    <div id="curve-kr"></div>
+    <div class="grid" data-ids="kr3y kr10y"></div>
+  </section>
+  <section>
     <h2>미국 주식</h2>
     <p>금리가 오를 때 성장주 비중이 큰 나스닥이 S&amp;P 500보다 더 크게 흔들리는 경우가 많아요.</p>
     <div class="grid" data-ids="spx ndx"></div>
@@ -360,7 +366,7 @@
     </section>
   </div>
 
-  <footer>데이터: Yahoo Finance(금·원유·주가지수·VIX·MOVE), 미국 재무부(국채 금리), 한국거래소(VKOSPI), CNN(공포·탐욕 지수). 경제 일정: 미국 연준·BLS·BEA·인구조사국, 한국은행, 국가데이터처 발표 (결과는 FRED·한국은행 ECOS에서 자동으로 채움). 매일 한 번 자동으로 갱신되는 종가 기준이며, 투자 판단의 참고용으로만 사용하세요.<br>화면 버전: v12 (장단기 금리 비교 박스 추가)</footer>
+  <footer>데이터: Yahoo Finance(금·원유·주가지수·VIX·MOVE), 미국 재무부(국채 금리), 한국은행 ECOS(국고채 금리), 한국거래소(VKOSPI), CNN(공포·탐욕 지수). 경제 일정: 미국 연준·BLS·BEA·인구조사국, 한국은행, 국가데이터처 발표 (결과는 FRED·한국은행 ECOS에서 자동으로 채움). 매일 한 번 자동으로 갱신되는 종가 기준이며, 투자 판단의 참고용으로만 사용하세요.<br>화면 버전: v13 (한국 국고채 금리·장단기 비교 추가)</footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -392,7 +398,8 @@
   // 지표별 표시 방법. 기준선(lines)은 차트에 점선으로, alert 이상이면 '경계' 표시
   const MATRIX_TH = { vix: 20, move: 100 }; // VIX×MOVE 표에서 '높음'으로 보는 기준
   const META = {
-    us2y: { dec: 3, unit: "%", bp: true }, us3y: { dec: 3, unit: "%", bp: true }, us10y: { dec: 3, unit: "%", bp: true },
+    us2y: { dec: 3, unit: "%", bp: true }, kr2y: { dec: 3, unit: "%", bp: true },
+    kr3y: { dec: 3, unit: "%", bp: true }, kr10y: { dec: 3, unit: "%", bp: true }, us3y: { dec: 3, unit: "%", bp: true }, us10y: { dec: 3, unit: "%", bp: true },
     vix: {
       dec: 2, alert: 30,
       lines: [{ v: 30, t: "경계 30", alert: true }, { v: 20, t: "평상 상단 20" }, { v: 12, t: "평상 하단 12" }],
@@ -685,16 +692,45 @@
 
   // ── 장단기 금리 비교: 단기(2년물, 없으면 3년물)와 장기(10년물)를 한 차트에 겹쳐 그리고,
   //    아래쪽에 금리차(장기 − 단기, bp) 막대를 그림. 막대가 0 아래(빨강)면 장단기 금리 역전.
-  const CURVE = {
-    long: ["us10y", "10년물"],
-    shorts: [["us2y", "2년물"], ["us3y", "3년물"]], // 앞의 것이 기본. 데이터가 없으면 건너뜀
-    flat: 10, // 금리차가 이 값(bp) 미만이면 '거의 평탄'
-  };
-  function buildCurve(byId) {
-    const host = document.getElementById("curve");
+  const CURVE_FLAT = 10; // 금리차가 이 값(bp) 미만이면 '거의 평탄'
+  const CURVES = [
+    {
+      host: "curve", title: "미국 장단기 금리 비교",
+      long: ["us10y", "10년물"],
+      shorts: [["us2y", "2년물"], ["us3y", "3년물"]], // 앞의 것이 기본. 데이터가 없으면 건너뜀
+      help: [
+        "보통은 돈을 오래 빌려줄수록 불확실성이 커서 기간 프리미엄이 붙기 때문에, 10년물 금리가 2년물보다 높아요. 그래서 평소에는 장기 선(초록)이 단기 선(주황) 위에 있고, 아래 막대도 0 위에 있어요.",
+        "단기 금리는 기준금리 정책을 따라가서, 금리 인하가 당장 어렵다고 보면 잘 내려가지 않아요. 반면 앞으로 경기 침체와 금리 인하가 예상되면 장기 금리가 먼저 내려가요. 그러다 단기 선이 장기 선 위로 올라가고 막대가 0 아래(빨강)로 내려가면 '장단기 금리 역전'이에요.",
+        "과거 미국에서는 역전이 나타난 뒤 시차를 두고 경기 침체나 주가 하락이 뒤따른 경우가 많아 경기 침체의 선행 신호로 봐요. 다만 늘 그렇지는 않았고, 역전이 풀린 뒤에 하락이 시작된 경우도 많았어요. 참고 신호로만 보세요.",
+      ],
+    },
+    {
+      host: "curve-kr", title: "한국 장단기 금리 비교",
+      long: ["kr10y", "10년물"],
+      shorts: [["kr3y", "3년물"], ["kr2y", "2년물"]], // 한국은 거래가 가장 많은 3년물이 기준
+      empty: "한국 국고채 금리는 한국은행 ECOS 인증키가 있어야 받을 수 있어요. 저장소 Settings → Secrets에 ECOS_API_KEY를 넣고 Actions를 한 번 실행해 주세요. (경제 일정 결과 자동 채우기와 같은 키예요)",
+      help: [
+        "한국도 평소에는 국고채 10년물이 3년물보다 높아요. 3년물은 한국은행 기준금리 기대를, 10년물은 성장·물가 전망과 함께 미국 장기 금리의 영향을 크게 받아요.",
+        "3년물이 10년물보다 높아지면(막대가 0 아래 빨강) 시장이 한국 경기 둔화와 금리 인하를 내다본다는 뜻이에요.",
+        "한국은 기축통화국이 아니어서, 경기가 꺾여도 미국처럼 돈을 크게 풀기 어렵고 환율·자본 유출 부담이 함께 와요. 그래서 같은 역전 신호라도 더 조심해서 봐요. 다만 한국 장기 금리는 미국 금리를 따라 움직이는 경우가 많으니 위의 미국 박스와 함께 보세요.",
+      ],
+    },
+  ];
+  function buildCurve(byId, CURVE) {
+    const host = document.getElementById(CURVE.host);
     const longS = byId[CURVE.long[0]];
     const shorts = CURVE.shorts.filter(([id]) => byId[id] && byId[id].data && byId[id].data.length);
-    if (!host || !longS || !longS.data || !longS.data.length || !shorts.length) return null;
+    if (!host) return null;
+    if (!longS || !longS.data || !longS.data.length || !shorts.length) {
+      if (CURVE.empty) {
+        const t = el("article", "tile curve"), h = el("div", "tile-head");
+        h.append(el("h3", "", CURVE.title));
+        t.append(h, el("p", "empty", CURVE.empty));
+        t.id = CURVE.host;
+        host.replaceWith(t);
+      }
+      return null;
+    }
     let shortId = shorts[0][0];
     const nameOf = (id) => (CURVE.shorts.find((x) => x[0] === id) || [id, id])[1];
     const longName = CURVE.long[1];
@@ -725,7 +761,7 @@
 
     const tile = el("article", "tile curve");
     const head = el("div", "tile-head");
-    const h3 = el("h3", "", "장단기 금리 비교");
+    const h3 = el("h3", "", CURVE.title);
     const sub = el("small");
     h3.append(sub);
     const ctrl = el("div", "curve-ctrl");
@@ -760,14 +796,11 @@
     const note = el("p", "curve-note");
     const chartEl = el("div", "chart");
     const help = el("details", "curve-help");
-    help.append(el("summary", "", "장단기 금리 역전이란?"),
-      el("p", "", "보통은 돈을 오래 빌려줄수록 불확실성이 커서 기간 프리미엄이 붙기 때문에, 10년물 금리가 2년물보다 높아요. 그래서 평소에는 장기 선(초록)이 단기 선(주황) 위에 있고, 아래 막대도 0 위에 있어요."),
-      el("p", "", "단기 금리는 기준금리 정책을 따라가서, 금리 인하가 당장 어렵다고 보면 잘 내려가지 않아요. 반면 앞으로 경기 침체와 금리 인하가 예상되면 장기 금리가 먼저 내려가요. 그러다 단기 선이 장기 선 위로 올라가고 막대가 0 아래(빨강)로 내려가면 '장단기 금리 역전'이에요."),
-      el("p", "", "과거 미국에서는 역전이 나타난 뒤 시차를 두고 경기 침체나 주가 하락이 뒤따른 경우가 많아 경기 침체의 선행 신호로 봐요. 다만 늘 그렇지는 않았고, 역전이 풀린 뒤에 하락이 시작된 경우도 많았어요. 참고 신호로만 보세요."));
+    help.append(el("summary", "", "장단기 금리 역전이란?"), ...CURVE.help.map((t) => el("p", "", t)));
     const hint = el("div", "hint", "선 두 개 = 단기·장기 금리(오른쪽 축) · 아래 막대 = 금리차(장기 − 단기). 막대가 점선(0) 아래 빨간색이면 역전이에요. 차트 위에 마우스를 올리면 그날 값이 범례에 나와요.");
     tile.append(head, quote, legend, note, hint, chartEl, help);
     host.replaceWith(tile);
-    tile.id = "curve";
+    tile.id = CURVE.host;
 
     const chart = LightweightCharts.createChart(chartEl, {
       autoSize: true,
@@ -818,7 +851,7 @@
         .filter((v, i, a) => a.indexOf(v) === i).join(", ");
       // 지금 상태
       quote.replaceChildren();
-      const inv = last.bp < 0, flat = !inv && last.bp < CURVE.flat;
+      const inv = last.bp < 0, flat = !inv && last.bp < CURVE_FLAT;
       const big = el("span", "price", sgnBp(last.bp));
       const badge = el("span", "level " + (inv ? "alert" : flat ? "warn" : ""),
         inv ? `역전 (${nameOf(shortId)} > ${longName})` : flat ? "거의 평탄 (역전 직전)" : `정상 (${longName} > ${nameOf(shortId)})`);
@@ -907,6 +940,8 @@
           p.className = "empty";
           p.textContent = id === "vkospi"
             ? "VKOSPI는 한국거래소 Open API 인증키가 있어야 받을 수 있어요. 저장소 Settings → Secrets에 KRX_API_KEY를 넣고 Actions를 한 번 실행해 주세요."
+            : id.startsWith("kr")
+            ? "한국 국고채 금리는 한국은행 ECOS 인증키(ECOS_API_KEY)가 있어야 받을 수 있어요. 키를 넣은 뒤 Actions를 한 번 실행해 주세요."
             : "이 항목의 데이터를 받지 못했어요. Actions 실행 기록을 확인해 주세요.";
           empty.append(p);
           grid.append(empty);
@@ -918,8 +953,7 @@
         tiles.push(t);
       });
     });
-    const curveInit = buildCurve(byId);
-    if (curveInit) inits.push(curveInit);
+    CURVES.forEach((c) => { const f = buildCurve(byId, c); if (f) inits.push(f); });
     buildMatrix(byId);
     buildBrief(byId);
     pendingInits = inits;
