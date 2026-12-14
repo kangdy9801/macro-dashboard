@@ -72,6 +72,22 @@
   .us3y, .us10y { --accent: var(--rate); } .spx, .ndx { --accent: var(--equity); }
   .vix, .move, .vkospi { --accent: var(--vol); } .fng { --accent: var(--mood); }
   .tile.alerting { border-top-color: var(--alert); }
+  /* ── 장단기 금리 비교 (한 박스에 단기·장기 두 선 + 금리차 막대) ── */
+  .curve { --accent: var(--rate); --short: var(--vol); --long: var(--rate); margin-bottom: 16px; }
+  .curve .chart { height: 380px; }
+  .curve-ctrl { display: flex; gap: 8px; flex-wrap: wrap; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 18px; padding: 0 14px 4px; font-size: 0.875rem; font-variant-numeric: tabular-nums; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; background: var(--c); }
+  .legend i.bar { width: 8px; height: 12px; border-radius: 1px; }
+  .legend b { font-weight: 600; }
+  .legend time { color: var(--muted); }
+  .curve-note { margin: 0; padding: 0 14px 6px; color: var(--muted); font-size: 0.8125rem; }
+  .curve-note b { color: var(--ink); font-weight: 600; }
+  .curve-help { margin: 0 14px 10px; border-top: 1px solid var(--line); padding-top: 6px; font-size: 0.875rem; }
+  .curve-help summary { cursor: pointer; font-weight: 500; padding: 4px 0; }
+  .curve-help summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .curve-help p { margin: 4px 0 6px; color: var(--muted); max-width: 72ch; }
   .level { font-size: 0.8125rem; font-weight: 600; padding: 1px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
   .level.warn { color: var(--alert); border-color: var(--alert); }
   .level.alert { color: #fff; background: var(--alert); border-color: var(--alert); }
@@ -275,7 +291,8 @@
   </section>
   <section>
     <h2>미국 국채 금리</h2>
-    <p>금리가 오르면 채권 가격은 떨어집니다. 3년물은 기준금리 기대를, 10년물은 경기와 물가 전망을 더 많이 반영해요.</p>
+    <p>금리가 오르면 채권 가격은 떨어집니다. 2·3년물은 기준금리 기대를, 10년물은 경기와 물가 전망을 더 많이 반영해요.</p>
+    <div id="curve"></div>
     <div class="grid" data-ids="us3y us10y"></div>
   </section>
   <section>
@@ -343,7 +360,7 @@
     </section>
   </div>
 
-  <footer>데이터: Yahoo Finance(금·원유·주가지수·VIX·MOVE), 미국 재무부(국채 금리), 한국거래소(VKOSPI), CNN(공포·탐욕 지수). 경제 일정: 미국 연준·BLS·BEA·인구조사국, 한국은행, 국가데이터처 발표 (결과는 FRED·한국은행 ECOS에서 자동으로 채움). 매일 한 번 자동으로 갱신되는 종가 기준이며, 투자 판단의 참고용으로만 사용하세요.<br>화면 버전: v11 (경제 일정에 소매판매·GDP, 지표 점검 추가)</footer>
+  <footer>데이터: Yahoo Finance(금·원유·주가지수·VIX·MOVE), 미국 재무부(국채 금리), 한국거래소(VKOSPI), CNN(공포·탐욕 지수). 경제 일정: 미국 연준·BLS·BEA·인구조사국, 한국은행, 국가데이터처 발표 (결과는 FRED·한국은행 ECOS에서 자동으로 채움). 매일 한 번 자동으로 갱신되는 종가 기준이며, 투자 판단의 참고용으로만 사용하세요.<br>화면 버전: v12 (장단기 금리 비교 박스 추가)</footer>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
@@ -375,7 +392,7 @@
   // 지표별 표시 방법. 기준선(lines)은 차트에 점선으로, alert 이상이면 '경계' 표시
   const MATRIX_TH = { vix: 20, move: 100 }; // VIX×MOVE 표에서 '높음'으로 보는 기준
   const META = {
-    us3y: { dec: 3, unit: "%", bp: true }, us10y: { dec: 3, unit: "%", bp: true },
+    us2y: { dec: 3, unit: "%", bp: true }, us3y: { dec: 3, unit: "%", bp: true }, us10y: { dec: 3, unit: "%", bp: true },
     vix: {
       dec: 2, alert: 30,
       lines: [{ v: 30, t: "경계 30", alert: true }, { v: 20, t: "평상 상단 20" }, { v: 12, t: "평상 하단 12" }],
@@ -666,6 +683,195 @@
     box.hidden = false;
   }
 
+  // ── 장단기 금리 비교: 단기(2년물, 없으면 3년물)와 장기(10년물)를 한 차트에 겹쳐 그리고,
+  //    아래쪽에 금리차(장기 − 단기, bp) 막대를 그림. 막대가 0 아래(빨강)면 장단기 금리 역전.
+  const CURVE = {
+    long: ["us10y", "10년물"],
+    shorts: [["us2y", "2년물"], ["us3y", "3년물"]], // 앞의 것이 기본. 데이터가 없으면 건너뜀
+    flat: 10, // 금리차가 이 값(bp) 미만이면 '거의 평탄'
+  };
+  function buildCurve(byId) {
+    const host = document.getElementById("curve");
+    const longS = byId[CURVE.long[0]];
+    const shorts = CURVE.shorts.filter(([id]) => byId[id] && byId[id].data && byId[id].data.length);
+    if (!host || !longS || !longS.data || !longS.data.length || !shorts.length) return null;
+    let shortId = shorts[0][0];
+    const nameOf = (id) => (CURVE.shorts.find((x) => x[0] === id) || [id, id])[1];
+    const longName = CURVE.long[1];
+
+    // 같은 날짜끼리 짝지어 금리차 계산 (bp)
+    function pairs(id) {
+      const lv = new Map(longS.data.map((p) => [p.time, p.value]));
+      return byId[id].data.filter((p) => lv.has(p.time))
+        .map((p) => ({ time: p.time, s: p.value, l: lv.get(p.time), bp: Math.round((lv.get(p.time) - p.value) * 1000) / 10 }));
+    }
+    // 역전(금리차 < 0) 구간 목록
+    function episodes(rows) {
+      const out = []; let cur = null;
+      rows.forEach((r) => {
+        if (r.bp < 0) {
+          if (!cur) cur = { from: r.time, to: r.time, days: 0, min: r.bp };
+          cur.to = r.time; cur.days++; cur.min = Math.min(cur.min, r.bp);
+        } else if (cur) { out.push(cur); cur = null; }
+      });
+      if (cur) { cur.ongoing = true; out.push(cur); }
+      return out;
+    }
+    const sgnBp = (v) => (v > 0 ? "+" : "") + v.toFixed(0) + "bp";
+    const monthsBetween = (a, b) => {
+      const x = new Date(a + "T00:00:00Z"), y = new Date(b + "T00:00:00Z");
+      return (y.getUTCFullYear() - x.getUTCFullYear()) * 12 + (y.getUTCMonth() - x.getUTCMonth());
+    };
+
+    const tile = el("article", "tile curve");
+    const head = el("div", "tile-head");
+    const h3 = el("h3", "", "장단기 금리 비교");
+    const sub = el("small");
+    h3.append(sub);
+    const ctrl = el("div", "curve-ctrl");
+    const ranges = el("div", "ranges");
+    ranges.setAttribute("role", "group");
+    ranges.setAttribute("aria-label", "보는 기간");
+    let pick = null;
+    if (shorts.length > 1) {
+      pick = el("div", "ranges");
+      pick.setAttribute("role", "group");
+      pick.setAttribute("aria-label", "단기 금리 고르기");
+      shorts.forEach(([id, name]) => {
+        const b = el("button", "", "단기 " + name);
+        b.type = "button";
+        b.setAttribute("aria-pressed", id === shortId);
+        b.addEventListener("click", () => {
+          if (shortId === id) return;
+          shortId = id;
+          pick.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+          draw(true);
+        });
+        pick.append(b);
+      });
+      ctrl.append(pick);
+    }
+    ctrl.append(ranges);
+    head.append(h3, ctrl);
+
+    const quote = el("div", "quote");
+    const legend = el("div", "legend");
+    legend.setAttribute("aria-live", "polite");
+    const note = el("p", "curve-note");
+    const chartEl = el("div", "chart");
+    const help = el("details", "curve-help");
+    help.append(el("summary", "", "장단기 금리 역전이란?"),
+      el("p", "", "보통은 돈을 오래 빌려줄수록 불확실성이 커서 기간 프리미엄이 붙기 때문에, 10년물 금리가 2년물보다 높아요. 그래서 평소에는 장기 선(초록)이 단기 선(주황) 위에 있고, 아래 막대도 0 위에 있어요."),
+      el("p", "", "단기 금리는 기준금리 정책을 따라가서, 금리 인하가 당장 어렵다고 보면 잘 내려가지 않아요. 반면 앞으로 경기 침체와 금리 인하가 예상되면 장기 금리가 먼저 내려가요. 그러다 단기 선이 장기 선 위로 올라가고 막대가 0 아래(빨강)로 내려가면 '장단기 금리 역전'이에요."),
+      el("p", "", "과거 미국에서는 역전이 나타난 뒤 시차를 두고 경기 침체나 주가 하락이 뒤따른 경우가 많아 경기 침체의 선행 신호로 봐요. 다만 늘 그렇지는 않았고, 역전이 풀린 뒤에 하락이 시작된 경우도 많았어요. 참고 신호로만 보세요."));
+    const hint = el("div", "hint", "선 두 개 = 단기·장기 금리(오른쪽 축) · 아래 막대 = 금리차(장기 − 단기). 막대가 점선(0) 아래 빨간색이면 역전이에요. 차트 위에 마우스를 올리면 그날 값이 범례에 나와요.");
+    tile.append(head, quote, legend, note, hint, chartEl, help);
+    host.replaceWith(tile);
+    tile.id = "curve";
+
+    const chart = LightweightCharts.createChart(chartEl, {
+      autoSize: true,
+      layout: { background: { color: "transparent" }, textColor: css("--muted"), fontFamily: "IBM Plex Sans KR, sans-serif" },
+      grid: { vertLines: { color: css("--line") }, horzLines: { color: css("--line") } },
+      rightPriceScale: { borderColor: css("--line"), scaleMargins: { top: 0.06, bottom: 0.34 } },
+      timeScale: { borderColor: css("--line") },
+      localization: { locale: "ko-KR" },
+    });
+    const cShort = css("--vol"), cLong = css("--rate"); // 단기 = 주황, 장기 = 초록
+    const pctFmt = { type: "custom", minMove: 0.001, formatter: (v) => v.toFixed(2) + "%" };
+    const shortLine = chart.addLineSeries({ color: cShort, lineWidth: 2, priceFormat: pctFmt });
+    const longLine = chart.addLineSeries({ color: cLong, lineWidth: 2, priceFormat: pctFmt });
+    // 금리차 막대는 축 없이 차트 아래 28%에만 깔고, 값은 범례에서 읽음
+    const spread = chart.addHistogramSeries({ priceScaleId: "spread", lastValueVisible: false, priceLineVisible: false,
+      priceFormat: { type: "custom", minMove: 0.1, formatter: (v) => sgnBp(v) } });
+    spread.priceScale().applyOptions({ scaleMargins: { top: 0.74, bottom: 0.02 } });
+    spread.createPriceLine({ price: 0, color: css("--muted"), lineWidth: 1, lineStyle: 2, axisLabelVisible: false });
+    const posColor = cLong + "80", negColor = css("--alert");
+
+    let rows = [];
+    function setLegend(r) {
+      if (!r) return;
+      legend.replaceChildren();
+      const item = (c, cls, label, val) => {
+        const sp = el("span"); const i = el("i", cls); i.style.setProperty("--c", c);
+        sp.append(i, label + " ", el("b", "", val)); return sp;
+      };
+      const inv = r.bp < 0;
+      legend.append(
+        item(cShort, "", "단기 " + nameOf(shortId), r.s.toFixed(2) + "%"),
+        item(cLong, "", "장기 " + longName, r.l.toFixed(2) + "%"),
+        item(inv ? negColor : cLong, "bar", "금리차", sgnBp(r.bp) + (inv ? " 역전" : "")),
+        el("time", "", r.time));
+    }
+    function draw(keepRange) {
+      const range = keepRange ? chart.timeScale().getVisibleRange() : null;
+      rows = pairs(shortId);
+      shortLine.applyOptions({ title: nameOf(shortId) });
+      longLine.applyOptions({ title: longName });
+      shortLine.setData(rows.map((r) => ({ time: r.time, value: r.s })));
+      longLine.setData(rows.map((r) => ({ time: r.time, value: r.l })));
+      spread.setData(rows.map((r) => ({ time: r.time, value: r.bp, color: r.bp < 0 ? negColor : posColor })));
+      if (range) chart.timeScale().setVisibleRange(range);
+
+      const last = rows[rows.length - 1];
+      sub.textContent = `${longName} − ${nameOf(shortId)} 금리차 · ` + [byId[shortId].source, longS.source]
+        .filter((v, i, a) => a.indexOf(v) === i).join(", ");
+      // 지금 상태
+      quote.replaceChildren();
+      const inv = last.bp < 0, flat = !inv && last.bp < CURVE.flat;
+      const big = el("span", "price", sgnBp(last.bp));
+      const badge = el("span", "level " + (inv ? "alert" : flat ? "warn" : ""),
+        inv ? `역전 (${nameOf(shortId)} > ${longName})` : flat ? "거의 평탄 (역전 직전)" : `정상 (${longName} > ${nameOf(shortId)})`);
+      const prev = rows[rows.length - 2];
+      const chg = el("span", "chg");
+      if (prev) {
+        const d = Math.round((last.bp - prev.bp) * 10) / 10;
+        chg.className = "chg " + (d >= 0 ? "up" : "down");
+        chg.textContent = `전일 대비 ${d >= 0 ? "+" : ""}${d.toFixed(1)}bp`;
+      }
+      quote.append(big, badge, chg, el("span", "date", last.time + " 종가"));
+      tile.classList.toggle("alerting", inv);
+      // 역전 이력
+      const eps = episodes(rows);
+      const cur = eps.length && eps[eps.length - 1].ongoing ? eps[eps.length - 1] : null;
+      const past = eps.filter((e) => !e.ongoing);
+      note.replaceChildren();
+      if (cur) {
+        note.append("지금 ", el("b", "", `역전 ${cur.days}거래일째`), ` (${cur.from}부터, 가장 깊었을 때 ${sgnBp(cur.min)}).`);
+      } else if (past.length) {
+        const e = past[past.length - 1];
+        note.append("마지막 역전: ", el("b", "", `${e.from} ~ ${e.to}`), ` (${e.days}거래일, 가장 깊었을 때 ${sgnBp(e.min)}). 역전이 풀린 지 약 ${monthsBetween(e.to, last.time)}개월.`);
+      } else {
+        note.append(`최근 ${monthsBetween(rows[0].time, last.time) >= 30 ? "3년" : "데이터 기간"} 동안 역전된 날이 없어요.`);
+      }
+      if (eps.length > 1 || (cur && past.length)) note.append(` 이 기간 역전 구간 ${eps.length}번.`);
+      setLegend(last);
+    }
+    chart.subscribeCrosshairMove((param) => {
+      const r = param && param.time ? rows.find((x) => x.time === (typeof param.time === "string" ? param.time
+        : `${param.time.year}-${String(param.time.month).padStart(2, "0")}-${String(param.time.day).padStart(2, "0")}`)) : null;
+      setLegend(r || rows[rows.length - 1]);
+    });
+
+    function setRange(months) {
+      const lastDate = rows[rows.length - 1].time, firstDate = rows[0].time;
+      const from = monthsBefore(lastDate, months);
+      chart.timeScale().setVisibleRange({ from: from < firstDate ? firstDate : from, to: lastDate });
+    }
+    const CURVE_RANGE = "1Y"; // 역전 구간이 잘 보이도록 기본은 1년
+    RANGES.forEach(([key, label, months]) => {
+      const b = el("button", "", label);
+      b.type = "button";
+      b.setAttribute("aria-pressed", key === CURVE_RANGE);
+      b.addEventListener("click", () => {
+        ranges.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b));
+        setRange(months);
+      });
+      ranges.append(b);
+    });
+    return () => { draw(false); setRange(RANGES.find((r) => r[0] === CURVE_RANGE)[2]); };
+  }
+
   async function main() {
     let payload;
     try {
@@ -712,6 +918,8 @@
         tiles.push(t);
       });
     });
+    const curveInit = buildCurve(byId);
+    if (curveInit) inits.push(curveInit);
     buildMatrix(byId);
     buildBrief(byId);
     pendingInits = inits;

@@ -1,7 +1,8 @@
 """매일 시세를 받아 data/market.json 으로 저장합니다. (GitHub Actions에서 실행)
 
 - 금 선물(GCZ6), WTI 원유 선물, S&P 500, 나스닥: Yahoo Finance (yfinance)
-- 미국 3년물·10년물 국채 금리: 미국 재무부 공식 금리표 → 실패 시 FRED → (10년물만) Yahoo ^TNX
+- 미국 2년물·3년물·10년물 국채 금리: 미국 재무부 공식 금리표 → 실패 시 FRED → (10년물만) Yahoo ^TNX
+  (2년물은 화면의 '장단기 금리 비교' 박스에서 10년물과 함께 그려 역전 여부를 봄)
 - VIX: Yahoo ^VIX → 실패 시 CBOE 공식 CSV
 - MOVE: Yahoo ^MOVE
 - 달러 인덱스: Yahoo DX-Y.NYB (경제 일정의 시장 반응 점검용)
@@ -45,6 +46,7 @@ BROWSER_HEADERS = {
 }
 # (id, 제목, 설명, 재무부 금리표 열 이름, FRED 코드, Yahoo 대체 티커)
 RATES = [
+    ("us2y", "미국 2년물 국채 금리", "수익률 %", "2 Yr", "DGS2", None),
     ("us3y", "미국 3년물 국채 금리", "수익률 %", "3 Yr", "DGS3", None),
     ("us10y", "미국 10년물 국채 금리", "수익률 %", "10 Yr", "DGS10", "^TNX"),
 ]
