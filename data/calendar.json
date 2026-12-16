@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T18:15+09:00",
+ "updated": "2026-12-17T07:15+09:00",
  "about": "경제 일정(한국 시간). 일정·예상치는 손으로 고치고, 결과·이전 값은 매일 자동으로 채웁니다. 손으로 넣은 값은 덮어쓰지 않습니다.",
  "series": {
   "us_rate": {
@@ -1358,23 +1358,65 @@
     {
      "key": "mom",
      "forecast": null,
-     "actual": null,
+     "actual": 0.0,
      "previous": 0.2
     },
     {
      "key": "exautogas_mom",
      "forecast": null,
-     "actual": null,
+     "actual": 0.7,
      "previous": 0.5
     },
     {
      "key": "control_mom",
      "forecast": null,
-     "actual": null,
+     "actual": 0.7,
      "previous": 0.6
     }
    ],
-   "tentative": true
+   "tentative": true,
+   "revisions": [
+    {
+     "period": "2026-10",
+     "key": "mom",
+     "from": 0.2,
+     "to": 0.3
+    },
+    {
+     "period": "2026-10",
+     "key": "control_mom",
+     "from": 0.6,
+     "to": 0.4
+    },
+    {
+     "period": "2026-09",
+     "key": "control_mom",
+     "from": 0.5,
+     "to": 0.6
+    }
+   ],
+   "drivers": [
+    {
+     "label": "주유소",
+     "pp": -0.48
+    },
+    {
+     "label": "그 밖의 소매(통제그룹)",
+     "pp": 0.4
+    },
+    {
+     "label": "외식",
+     "pp": 0.1
+    },
+    {
+     "label": "건축자재",
+     "pp": -0.01
+    },
+    {
+     "label": "자동차·부품",
+     "pp": -0.0
+    }
+   ]
   },
   {
    "id": "us_gdp-2026-Q3t",
