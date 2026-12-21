@@ -133,5 +133,41 @@
     "forecast": 3.7,
     "source": "Forex Factory",
     "release_kst": "2026-12-10T22:30"
+  },
+  {
+    "observed_at": "2026-12-21T15:01+09:00",
+    "event_id": "us_pce-2026-11",
+    "metric": "core_mom",
+    "previous_forecast": null,
+    "forecast": 0.2,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-23T22:30"
+  },
+  {
+    "observed_at": "2026-12-21T15:01+09:00",
+    "event_id": "us_gdp-2026-Q3t",
+    "metric": "gdp",
+    "previous_forecast": null,
+    "forecast": 4.3,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-23T22:30"
+  },
+  {
+    "observed_at": "2026-12-21T15:01+09:00",
+    "event_id": "us_pce-2026-11",
+    "metric": "income_mom",
+    "previous_forecast": null,
+    "forecast": 0.3,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-23T22:30"
+  },
+  {
+    "observed_at": "2026-12-21T15:01+09:00",
+    "event_id": "us_pce-2026-11",
+    "metric": "spending_mom",
+    "previous_forecast": null,
+    "forecast": 0.3,
+    "source": "Forex Factory",
+    "release_kst": "2026-12-23T22:30"
   }
 ]
