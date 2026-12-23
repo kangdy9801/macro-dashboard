@@ -1,5 +1,5 @@
 {
-  "checked_at": "2026-12-23T16:47+09:00",
+  "checked_at": "2026-12-24T05:00+09:00",
   "errors": [],
   "warnings": [
     "us_cpi: no scheduled event at least 35 days ahead; source/manual review needed",
